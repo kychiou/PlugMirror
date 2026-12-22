@@ -238,19 +238,29 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, Mirror
         let view = mirrorView
         let firstFrame = FlagBox()
         let tap = VideoTap()
-        s.onVideoSize = { [weak self] w, h in
+        // The callbacks hold the session weakly: it owns them, and a strong reference would keep
+        // it, the view and the decoder alive after the session ends.
+        let decoder = VideoDecoder(
+            label: "\(serial)/mirror",
+            onFrame: { [weak self, weak s] frame in
+                view.enqueue(frame)
+                if let s, firstFrame.setOnce() {
+                    DispatchQueue.main.async { self?.firstFrameArrived(from: s) }
+                }
+            },
+            onNeedKeyFrame: { [weak s] in s?.send(Control.resetVideo()) })
+        s.onVideoSize = { [weak self, weak s] w, h in
             tap.size(w, h)
+            guard let s else { return }
             DispatchQueue.main.async { self?.videoSizeChanged(width: w, height: h, from: s) }
         }
-        s.onVideoPacket = { [weak self] packet in
+        s.onVideoPacket = { packet in
             tap.packet(packet)
-            guard let sample = builder.sampleBuffer(for: packet, displayImmediately: true) else { return }
-            view.enqueue(sample)
-            if firstFrame.setOnce() {
-                DispatchQueue.main.async { self?.firstFrameArrived(from: s) }
-            }
+            guard let sample = builder.sampleBuffer(for: packet) else { return }
+            decoder.decode(sample)
         }
-        s.onClosed = { [weak self] end in
+        s.onClosed = { [weak self, weak s] end in
+            guard let s else { return }
             DispatchQueue.main.async { self?.sessionClosed(s, end: end) }
         }
         session = s

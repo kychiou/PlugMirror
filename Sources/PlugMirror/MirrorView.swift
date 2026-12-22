@@ -10,7 +10,8 @@ protocol MirrorViewDelegate: AnyObject {
 
 /// Shows the device video and turns mouse / keyboard input into scrcpy control messages.
 final class MirrorView: NSView {
-    nonisolated(unsafe) let displayLayer = AVSampleBufferDisplayLayer()
+    nonisolated(unsafe) let displayLayer: AVSampleBufferDisplayLayer
+    nonisolated(unsafe) private let renderer: AVSampleBufferVideoRenderer
     weak var delegate: MirrorViewDelegate?
     /// Pixel size of the current video stream; touch coordinates are expressed in it.
     var videoSize: CGSize = .zero
@@ -24,6 +25,9 @@ final class MirrorView: NSView {
     private let dropOverlay = NSView()
 
     override init(frame: NSRect) {
+        let layer = AVSampleBufferDisplayLayer()
+        displayLayer = layer
+        renderer = layer.sampleBufferRenderer
         super.init(frame: frame)
         wantsLayer = true
         displayLayer.videoGravity = .resizeAspect
@@ -60,9 +64,8 @@ final class MirrorView: NSView {
         dropOverlay.frame = bounds
     }
 
-    /// Thread-safe enough for one producer thread (the session's video reader).
+    /// Shows a decoded frame (from VideoDecoder). Thread-safe enough for one producer thread.
     nonisolated func enqueue(_ sample: CMSampleBuffer) {
-        let renderer = displayLayer.sampleBufferRenderer
         if renderer.status == .failed || renderer.requiresFlushToResumeDecoding {
             renderer.flush()
         }

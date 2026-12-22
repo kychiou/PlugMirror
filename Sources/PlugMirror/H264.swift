@@ -2,7 +2,7 @@ import CoreMedia
 import Foundation
 
 /// Converts scrcpy H.264 packets (Annex B) into CMSampleBuffers (AVCC) for
-/// AVSampleBufferDisplayLayer and AVAssetWriter. Not thread-safe: one per stream.
+/// VideoDecoder and AVAssetWriter. Not thread-safe: one per stream.
 final class H264SampleBuilder {
     private(set) var formatDescription: CMVideoFormatDescription?
     private var sps: Data?
@@ -13,7 +13,7 @@ final class H264SampleBuilder {
     }
 
     /// Returns nil for config packets (they only update the format) and on errors.
-    func sampleBuffer(for packet: MediaPacket, displayImmediately: Bool) -> CMSampleBuffer? {
+    func sampleBuffer(for packet: MediaPacket) -> CMSampleBuffer? {
         let nalUnits = H264SampleBuilder.splitAnnexB(packet.data)
         var avcc = Data()
         var newSPS: Data?
@@ -36,7 +36,7 @@ final class H264SampleBuilder {
         if packet.isConfig || avcc.isEmpty { return nil }
         guard let format = formatDescription else { return nil }
         return makeSampleBuffer(avcc: avcc, format: format, pts: packet.pts,
-                                isKeyFrame: packet.isKeyFrame, displayImmediately: displayImmediately)
+                                isKeyFrame: packet.isKeyFrame)
     }
 
     private func updateFormat(sps: Data?, pps: Data?) {
@@ -68,7 +68,7 @@ final class H264SampleBuilder {
     }
 
     private func makeSampleBuffer(avcc: Data, format: CMFormatDescription, pts: Int64,
-                                  isKeyFrame: Bool, displayImmediately: Bool) -> CMSampleBuffer? {
+                                  isKeyFrame: Bool) -> CMSampleBuffer? {
         var blockBuffer: CMBlockBuffer?
         var status = CMBlockBufferCreateWithMemoryBlock(
             allocator: kCFAllocatorDefault, memoryBlock: nil, blockLength: avcc.count,
@@ -93,17 +93,11 @@ final class H264SampleBuilder {
                                            sampleBufferOut: &sample)
         guard status == noErr, let sample else { return nil }
 
-        if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true),
+        if !isKeyFrame, let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true),
            CFArrayGetCount(attachments) > 0 {
             let dict = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: CFMutableDictionary.self)
-            if !isKeyFrame {
-                CFDictionarySetValue(dict, Unmanaged.passUnretained(kCMSampleAttachmentKey_NotSync).toOpaque(),
-                                     Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
-            }
-            if displayImmediately {
-                CFDictionarySetValue(dict, Unmanaged.passUnretained(kCMSampleAttachmentKey_DisplayImmediately).toOpaque(),
-                                     Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
-            }
+            CFDictionarySetValue(dict, Unmanaged.passUnretained(kCMSampleAttachmentKey_NotSync).toOpaque(),
+                                 Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
         }
         return sample
     }

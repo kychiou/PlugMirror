@@ -258,7 +258,7 @@ final class Recorder: @unchecked Sendable {
             deviceClockOffset = Double(packet.pts) / 1_000_000 - CACurrentMediaTime()
         }
         guard !finished, !interrupted,
-              let sample = builder.sampleBuffer(for: packet, displayImmediately: false) else { return }
+              let sample = builder.sampleBuffer(for: packet) else { return }
         if fromMirror, let first = videoFormat ?? pendingVideo.first.flatMap(CMSampleBufferGetFormatDescription),
            let format = CMSampleBufferGetFormatDescription(sample),
            !CMFormatDescriptionEqual(first, otherFormatDescription: format) {
