@@ -1633,6 +1633,28 @@
         }
       }
     },
+    "Mirroring restarted": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミラーリングを再起動しました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "镜像已重新启动"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鏡像已重新啟動"
+          }
+        }
+      }
+    },
     "More": {
       "localizations": {
         "ja": {
@@ -2735,6 +2757,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "裝置編碼器不支援長邊 %@ 像素的錄影，已降為 %@ × %@"
+          }
+        }
+      }
+    },
+    "The screen size changed": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面サイズが変わりました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕尺寸已改变"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "螢幕尺寸已改變"
           }
         }
       }

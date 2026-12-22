@@ -61,4 +61,41 @@ enum DevTests {
         }
     }
 }
+
+extension DevTests {
+    /// `--record-ui-test <seconds> <scale%> <out.mp4>` (with `--open <serial>`): once the window
+    /// streams, records through it as the Record button would (sharing the mirroring stream when the
+    /// sizes match), saves to <out.mp4> instead of showing the save panel, then quits.
+    /// `--test-audio` includes audio; `--test-rotate` rotates the device 2 s in;
+    /// `--test-skip-reset` makes sharing the stream fail, to exercise the fallback.
+    static var recordUITestOutput: URL? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "--record-ui-test"), i + 3 < args.count else { return nil }
+        return URL(fileURLWithPath: args[i + 3])
+    }
+
+    static var recordUITestStarted = false
+}
+
+extension DeviceWindowController {
+    func runRecordUITestIfRequested() {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "--record-ui-test"), i + 3 < args.count,
+              !DevTests.recordUITestStarted else { return }
+        DevTests.recordUITestStarted = true
+        let seconds = Double(args[i + 1]) ?? 5
+        let scale = Int(args[i + 2]) ?? 100
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            startRecording(scalePercent: scale, includeAudio: args.contains("--test-audio"))
+            if args.contains("--test-rotate") {
+                try? await Task.sleep(for: .seconds(2))
+                Log.info("test: rotate")
+                send(Control.rotateDevice())
+            }
+            try? await Task.sleep(for: .seconds(seconds))
+            if recorder != nil { stopRecording() }
+        }
+    }
+}
 #endif

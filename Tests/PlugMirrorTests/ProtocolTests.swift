@@ -62,6 +62,7 @@ struct ControlTests {
         #expect(Array(Control.backOrScreenOn(.down)) == [4, 0])
         #expect(Array(Control.setDisplayPower(on: false)) == [10, 0])
         #expect(Array(Control.rotateDevice()) == [11])
+        #expect(Array(Control.resetVideo()) == [17])
     }
 
     @Test func noMessageCreatesAVirtualInputDevice() {
@@ -76,6 +77,7 @@ struct ControlTests {
             Control.setClipboard("x", paste: false),
             Control.setDisplayPower(on: true),
             Control.rotateDevice(),
+            Control.resetVideo(),
         ]
         for message in all {
             #expect(!(12...14).contains(message[0]))

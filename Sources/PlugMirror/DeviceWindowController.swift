@@ -17,6 +17,10 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, Mirror
     private(set) var info: DeviceInfo?
     var settings: DeviceSettings
     private(set) var session: ServerSession?
+    /// The current mirroring session's video, for a recording that shares it.
+    private var videoTap: VideoTap?
+    /// The current mirroring session has shown its first frame.
+    private var streaming = false
     private var connecting = false
     private var wantsConnection = true
     private var failureCount = 0
@@ -233,10 +237,13 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, Mirror
         let builder = H264SampleBuilder()
         let view = mirrorView
         let firstFrame = FlagBox()
+        let tap = VideoTap()
         s.onVideoSize = { [weak self] w, h in
+            tap.size(w, h)
             DispatchQueue.main.async { self?.videoSizeChanged(width: w, height: h, from: s) }
         }
         s.onVideoPacket = { [weak self] packet in
+            tap.packet(packet)
             guard let sample = builder.sampleBuffer(for: packet, displayImmediately: true) else { return }
             view.enqueue(sample)
             if firstFrame.setOnce() {
@@ -247,12 +254,37 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, Mirror
             DispatchQueue.main.async { self?.sessionClosed(s, end: end) }
         }
         session = s
+        videoTap = tap
+        streaming = false
         s.start()
+    }
+
+    /// Ends the mirroring stream for a recording that shares it (the recording then stops).
+    private func endVideoTap(_ message: String) {
+        videoTap?.end(message)
+        videoTap = nil
+        streaming = false
+    }
+
+    /// The mirroring session's video, for a recording of the same size; nil when the recording
+    /// needs a separate session (another size, or mirroring isn't streaming yet).
+    func mirrorStream(forMaxSize maxSize: Int) -> Recorder.MirrorStream? {
+        guard let s = session, streaming, let tap = videoTap, let info,
+              maxSize == DeviceSettings.maxSize(longSide: info.longSide, percent: settings.resolutionPercent)
+        else { return nil }
+        #if DEBUG
+        // `--test-skip-reset`: no new key frame arrives, to exercise the fallback to a separate session.
+        if ProcessInfo.processInfo.arguments.contains("--test-skip-reset") {
+            return Recorder.MirrorStream(tap: tap, resetVideo: {})
+        }
+        #endif
+        return Recorder.MirrorStream(tap: tap, resetVideo: { [weak s] in s?.send(Control.resetVideo()) })
     }
 
     /// Restarts the mirroring session (settings changed); the last frame stays until a new one arrives.
     func restartSession() {
         guard let old = session else { return }
+        endVideoTap(String(localized: "Mirroring restarted"))
         old.stop()
         session = nil
         startMirrorSession()
@@ -261,6 +293,7 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, Mirror
     private func firstFrameArrived(from s: ServerSession) {
         guard s === session else { return }
         Log.info("[\(serial)] first frame")
+        streaming = true
         failureCount = 0
         showStatus(nil)
         mirrorView.inputEnabled = true
@@ -268,6 +301,7 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, Mirror
         if audioEnabled && audioPlayer == nil { startAudio() }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--input-self-test") { runInputSelfTest() }
+        runRecordUITestIfRequested()
         #endif
     }
 
@@ -300,6 +334,7 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, Mirror
     private func sessionClosed(_ s: ServerSession, end: SessionEnd) {
         guard s === session else { return }
         session = nil
+        endVideoTap(end.message)
         handleFailure(end)
     }
 
@@ -464,6 +499,7 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, Mirror
 
     func windowWillClose(_ notification: Notification) {
         wantsConnection = false
+        endVideoTap(String(localized: "Lost connection to the device"))
         session?.stop()
         session = nil
         stopAudio()

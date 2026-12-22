@@ -98,6 +98,11 @@ enum Control {
         Writer(type: 11).data
     }
 
+    /// Restarts the video encoder: the stream goes on with a new session packet, codec config and key frame.
+    static func resetVideo() -> Data {
+        Writer(type: 17).data
+    }
+
     private static func i16fp(_ value: Float) -> Int16 {
         let v = min(max(value, -1), 1)
         if v >= 1 { return 0x7FFF }

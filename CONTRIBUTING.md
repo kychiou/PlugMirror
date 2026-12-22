@@ -25,9 +25,12 @@ APP=build/PlugMirror.app/Contents/MacOS/PlugMirror
 $APP --cycle-test <serial> <n>           # open and close the window n times, then quit
 $APP --record-test <serial> <seconds> <scale%> <audio 0|1> <out.mp4>   # overwrites out.mp4
 $APP --audio-test <serial> <seconds>     # play audio muted and print its status
+$APP --open <serial> --record-ui-test <seconds> <scale%> <out.mp4>   # record through the window, save to out.mp4, then quit
 ```
 
-and, added to any launch, `--input-self-test` (sends a tap, a drag and a scroll when a window connects) and `--click-through` (the first click on an inactive window reaches the device, for UI automation).
+`--record-ui-test` records the way the Record button does, sharing the mirroring stream when the sizes match. Add `--test-audio` to include audio, `--test-rotate` to rotate the device 2 seconds in, or `--test-skip-reset` to make sharing the stream fail and exercise the fallback to a separate session.
+
+Also, added to any launch, `--input-self-test` (sends a tap, a drag and a scroll when a window connects) and `--click-through` (the first click on an inactive window reaches the device, for UI automation).
 
 ## Translations
 

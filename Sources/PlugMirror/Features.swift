@@ -42,12 +42,15 @@ extension DeviceWindowController {
         window.beginSheet(sheet)
     }
 
-    private func startRecording(scalePercent: Int, includeAudio: Bool) {
+    /// Records from the mirroring stream when it already has the chosen size, otherwise
+    /// (or if that fails to deliver a key frame) from a separate session.
+    func startRecording(scalePercent: Int, includeAudio: Bool) {
         guard let info else { return }
         let maxSize = DeviceSettings.maxSize(longSide: info.longSide, percent: scalePercent)
         let expected = maxSize == 0 ? info.longSide : maxSize
+        let mirror = mirrorStream(forMaxSize: maxSize)
         let r = Recorder(serial: serial, maxSize: maxSize, expectedLongSide: expected,
-                         includeAudio: includeAudio, audioDup: info.supportsAudioDup)
+                         includeAudio: includeAudio, audioDup: info.supportsAudioDup, mirror: mirror)
         r.onVideoSize = { [weak self] w, h in
             DispatchQueue.main.async {
                 guard let self, self.recorder === r else { return }
@@ -71,7 +74,7 @@ extension DeviceWindowController {
         r.start()
         Self.setSymbol(recordButton, "record.circle.fill", tip: String(localized: "Stop Recording"))
         recordButton.contentTintColor = .systemRed
-        Log.info("[\(serial)] recording started: scale=\(scalePercent)% maxSize=\(maxSize) audio=\(includeAudio)")
+        Log.info("[\(serial)] recording started: scale=\(scalePercent)% maxSize=\(maxSize) audio=\(includeAudio) mirrorStream=\(mirror != nil)")
     }
 
     func stopRecording(thenClose: Bool = false) {
@@ -102,6 +105,20 @@ extension DeviceWindowController {
     /// Save dialog; cancelling asks once more before discarding.
     private func presentRecordingSave(tempURL: URL, name: String, thenClose: Bool) {
         guard let window else { return }
+        #if DEBUG
+        if let output = DevTests.recordUITestOutput {
+            try? FileManager.default.removeItem(at: output)
+            do {
+                try FileManager.default.moveItem(at: tempURL, to: output)
+                Log.info("test: saved \(output.path)")
+            } catch {
+                Log.error("test: couldn't save: \(error)")
+            }
+            hasUnsavedRecording = false
+            NSApp.terminate(nil)
+            return
+        }
+        #endif
         let panel = SaveLocations.makeSavePanel(kind: .recording, name: name, type: .mpeg4Movie)
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self else { return }
