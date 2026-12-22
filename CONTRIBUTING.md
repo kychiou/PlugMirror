@@ -8,6 +8,7 @@ Requires Xcode 27 (Swift 6.4 tools).
 ./scripts/build.sh         # build/PlugMirror.app, signed ad hoc
 ./scripts/build.sh debug   # same, debug configuration
 swift test                 # no device needed
+./scripts/package-dmg.sh   # build/PlugMirror-<version>.dmg from build/PlugMirror.app
 ```
 
 `swift run` and Xcode work for quick debug runs, but the UI is English only there and release builds made that way can't find `scrcpy-server`. Use `build.sh` for a real app.
@@ -35,6 +36,10 @@ Also, added to any launch, `--input-self-test` (sends a tap, a drag and a scroll
 ## Translations
 
 UI text is written in English in the code and translated in `Support/Localizable.xcstrings`. After changing UI text, run `./scripts/sync-strings.sh`: it adds new strings, marks unused ones stale and lists the ones still to translate. `swift test` fails while a string lacks a Japanese, Simplified or Traditional Chinese translation, or a translation's placeholders don't match.
+
+## Releases
+
+Pushing to the `release` branch runs `.github/workflows/release.yml`: it tests, builds and packages the app, then publishes a GitHub release `v<version>` with the DMG, the version being `CFBundleShortVersionString` in `Support/Info.plist`. If that version is already released, the run only keeps the DMG as an artifact, so bump the version first. The DMG's read-me is `Support/DMG-ReadMe.txt`.
 
 ## How it works
 
